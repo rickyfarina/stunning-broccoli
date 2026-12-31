@@ -63,14 +63,14 @@ details{margin:14px 0}summary{cursor:pointer;min-height:44px;display:flex;align-
 .clue{overflow-wrap:anywhere}#players{max-width:100vw}
 .val{line-height:1;font-size:clamp(17px,min(4vw,6.2vh),50px)}#board{grid-template-rows:auto repeat(5,minmax(44px,1fr))}@media(min-width:900px){.cat{padding:8px 4px}#cap{min-height:calc(2.6em + 14px);display:grid;place-items:center}#cap[hidden]{display:none}}
 </style></head><body>
-<header id="bar" hidden><h1 id="rname"></h1><button class="plain" id="mute"></button><button class="plain" id="undo">Undo score</button><button class="plain" id="next">Next round</button><button class="plain" id="quit">New game</button></header>
+<header id="bar" hidden><h1 id="rname"></h1><button class="plain" id="mute"></button><button class="plain" id="hostbtn" title="Switch to the next host"></button><button class="plain" id="undo">Undo score</button><button class="plain" id="next">Next round</button><button class="plain" id="quit">New game</button></header>
 <main>
 <section id="setup">
 <h1>Song Lyric Jeopardy</h1>
 <p>Two rounds, 60 clues. Every response comes from the words of the song, and you hear 15 seconds of it after each answer.</p>
 <div id="names"></div>
 <details><summary>Fun facts and name help for the host (optional)</summary><p>Finish the sentence for each player, such as "claims to know every 80s song." If the voice says a name wrong, spell it how it sounds.</p><div id="facts"></div></details>
-<div class="hostset"><label for="hmode">Host comments</label><select id="hmode"><option value="sassy">Sarcastic</option><option value="kind">Friendly</option><option value="off">Off</option></select><label for="hvoice">Voice</label><select id="hvoice"></select><button class="plain" id="htest">Hear the host</button></div>
+<div class="hostset"><label for="hhost">Host</label><select id="hhost"></select><label for="hvoice">Voice</label><select id="hvoice"></select><button class="plain" id="htest">Hear this host</button><label for="hmode">Comments</label><select id="hmode"><option value="sassy">Sarcastic</option><option value="kind">Friendly</option><option value="off">Off</option></select></div>
 <label><input type="checkbox" id="dd" checked> Include Daily Doubles (one in round 1, two in round 2)</label>
 <div class="row"><button class="gold" id="start">Start game</button><button id="resume" hidden>Resume saved game</button><button class="plain" id="tocheck">Test the clips (shows answers)</button></div>
 <p>Leave a name blank for fewer players. You need at least two. After each answer, choose who gets the points. To correct a score, click it on the board.</p>
@@ -104,29 +104,30 @@ const all=ROUNDS.flatMap((r,ri)=>r.flatMap((c,ci)=>c.clues.map((q,qi)=>({...q,ca
 let starts=load('slj-starts',null),G=null,cur=null,award=null,shown=false,wager=0,better=0,editing=0;
 
 
-/* ---------- the host, Buddy Vinyl ----------
+/* ---------- the hosts ----------
+   {h} host's name,
    {p} player, {o} another player, {s} score, {v} clue value, {c} category, {f} fun fact, {d} gap, {all} everyone */
 const LINES={sassy:{
-start:["Welcome to the show! I'm Buddy Vinyl. Tonight's players are {all}. One leaves a champion. The rest leave with a song stuck in their heads.","Good evening, music lovers! I'm Buddy Vinyl. Give it up for {all}. They've trained for this their whole lives, mostly in the shower.","Hello and welcome! I'm Buddy Vinyl, and these are your players: {all}. Lower your expectations, and let's begin!"],
-first:["{p} is on the board! Everyone else, there's still time to pretend you're warming up.","First points go to {p}! Enjoy it. It only gets harder.","{p} strikes first! The rest of you, blink if you're awake."],
-streak:["That's {n} in a row for {p}! Somebody check that phone.","{n} straight for {p}! {o}, feel free to join us any time.","{p} is on fire! {n} in a row. Please stand back.","{n} in a row! {p} is making this look rude."],
-none:["Nobody? The radio is very disappointed in all of you.","Not one of you. I'd like to apologize to the band.","Silence! My favorite cover version.","No takers. We'll pretend that one never happened.","Nobody got it. And you all looked so confident.","A clean sweep, for the question."],
-big:["{p} takes the {v}! Years of singing in the car finally pay off.","{v} for {p}! That's a lot of money we don't actually have.","{p} grabs {v}! Someone here clearly had no plans in high school.","{v} to {p}! {o} is suddenly very interested in the floor."],
-lead:["{p} takes the lead! {o}, I'd avoid eye contact.","New leader! {p} moves past {o}. This is where friendships get interesting.","{p} is on top now! {o}, it was a lovely view while it lasted.","And {p} jumps ahead of {o}! I can hear the grudge forming."],
-tie:["{p} and {o} are tied! This friendship was nice while it lasted.","All square at the top, {p} and {o}. Only one of you can be insufferable tonight.","A tie between {p} and {o}! I love it when nobody's happy."],
-behind:["{p} is {d} back. The good news is that dignity isn't scored.","A quick hello to {p}, who's {d} behind and still smiling. For now.","{p} trails by {d}. We've all seen worse comebacks. Not many, but some.","{d} to make up for {p}. Have you considered distracting the others?"],
-negative:["{p} is now below zero. That takes real commitment.","{p} has gone negative! Technically, you owe the show money.","Below zero for {p}! The chairs at home are currently winning."],
-daily:["It's a Daily Double! How much do you trust your memory? Now wager less than that.","Daily Double! Time to be brave, or sensible. Never both.","You found a Daily Double! Everyone else, please look supportive."],
-dyes:["{p} bets {v} and gets it! Now try being humble. I'll wait.","{v} for {p}! Fortune favors the reckless.","It pays off! {v} for {p}, and a lifetime of bringing it up."],
-dno:["Ouch. {p} says goodbye to {v}. It was a brief romance.","That cost {p} {v}! Bold, wrong, and very entertaining.","Gone! {v}, just like that. Somebody get {p} a snack."],
-sweep:["{p} owns {c}! Someone get that player a trophy, or a hobby.","That's the end of {c}, and {p} ran the whole thing. Show-off.","{c} is finished, and it belonged to {p}. I'm impressed, and a little worried."],
-fact:["Remember, {p} {f}. We're still waiting for the evidence.","I'm told {p} {f}. I have follow-up questions.","Fun fact! {p} {f}. The judges are choosing to believe it.","A reminder that {p} {f}. It hasn't helped yet, but it's nice to know."],
-filler:["Correct! {p}, {v} richer, and exactly as famous as before.","{p} gets it! And didn't even need to hum.","Well played, {p}! {o}, take notes.","{v} to {p}. Smooth, with just a hint of smug.","That's right, {p}! Your parents' record collection salutes you."],
-round2:["It's round two! The money doubles, and so does the pressure on {p}.","Welcome to round two! Double the dollars, double the excuses. {p}, you've got the most to gain.","Round two! Everything's worth twice as much, except my jokes. {p}, now would be a good time."],
-win:["{p} wins with {s}! {o}, thank you for making it look difficult.","Your champion is {p}, with {s}! Please be gracious. Or don't. It's your night.","{p} takes it with {s}! {o}, there's always karaoke."],
-wintie:["It's a tie at the top with {s}! Nobody wins, so nobody has to be nice about it."]},
+start:["Welcome to the show! I'm {h}. Tonight's players are {all}. One leaves a champion. The others leave with a very long car ride home.","Good evening! I'm {h}. Please welcome {all}, who have trained for this their whole lives. Mostly in the shower. Mostly off key.","Hello and welcome! I'm {h}, and these are your players: {all}. The producers asked for the best and brightest. They were busy.","I'm {h}, and tonight {all} will prove that confidence and knowledge are two very different things. Let's play!"],
+first:["{p} is on the board! Everyone else, there's still time to pretend you were just being polite.","First points go to {p}! Take a photo. Statistically, this may be the peak.","{p} strikes first! The rest of you, blink twice if you understand the rules.","And {p} has points! The rest of you have a lovely view of them."],
+streak:["That's {n} in a row for {p}! Somebody check that phone. And the sleeves.","{n} straight for {p}! {o}, you do know you're allowed to answer, right?","{n} in a row! {p} is ruining this party one correct answer at a time.","{n} straight for {p}! That's either talent or a suspicious number of free evenings.","{p} has {n} in a row! {o} has a chair, a drink, and no plan."],
+none:["Nobody? Somewhere, that songwriter just felt a chill.","Not one of you. I've had better answers from a jukebox that was unplugged.","Silence! Easily the best harmony you've managed all night.","No takers. We'll edit that out. We won't, but it's nice to dream.","Nobody got it. And yet you'd all have sung it, loudly and wrong, at a wedding.","Zero for everyone! Finally, something you can do as a team.","Nothing? That song was everywhere. Where were you?","I'd say so close, but I've been asked to stop lying to contestants."],
+big:["{p} takes the {v}! Years of being told to turn it down, finally avenged.","{v} for {p}! Payable in imaginary dollars, wherever imaginary dollars are accepted.","{p} grabs {v}! Imagine if that brain space had been used for taxes.","{v} to {p}! {o} is nodding, as if they knew it too. They did not.","{v} for {p}! Useless knowledge has never looked so good."],
+lead:["{p} takes the lead! {o}, the view from second is lovely. You'll get used to it.","New leader! {p} moves past {o}. I'd carpool separately tonight.","{p} is on top! {o} led for a while, and will be telling people about it for years.","{p} jumps ahead of {o}! I can hear the excuses warming up from here.","{o} had the lead. Had. What a word. {p}, congratulations!"],
+tie:["{p} and {o} are tied! Two people, one shared belief that they're winning.","All square, {p} and {o}. Only one of you can be insufferable tonight. Though I believe in you both.","A tie between {p} and {o}! Equally brilliant, or equally lucky. I've seen the answers. It's lucky."],
+behind:["{p} is {d} back. The good news is that dignity isn't scored. The bad news is that everything else is.","A quick hello to {p}, who's {d} behind and still smiling. Has anyone told {p}?","{p} trails by {d}. We've seen bigger comebacks. Bell-bottoms, for example.","{d} to make up for {p}. Have you considered unplugging the projector?","{p} is {d} behind, but leads comfortably in snacks."],
+negative:["{p} is below zero. The furniture is currently beating you.","{p} has gone negative! Doing nothing at all would have been a stronger strategy.","Below zero for {p}! We do take cash, card, or a sincere apology."],
+daily:["It's a Daily Double! How much do you trust your memory? Now wager less than that. No, less.","Daily Double! A chance to double your money, or give everyone a story to tell about you forever.","You found a Daily Double! Everyone else, please pretend to be happy. Bigger smiles. Terrible."],
+dyes:["{p} bets {v} and gets it! There'll be no living with {p} now.","{v} for {p}! Reckless, unwise, and annoyingly correct.","It pays off! {v} for {p}, and roughly ten years of bringing it up at dinner."],
+dno:["Ouch. {p} says goodbye to {v}. They were together for almost thirty seconds.","That cost {p} {v}! Bold. Wrong, but bold. But mostly wrong.","Gone! {v}, just like that. {p}, may I suggest never visiting a casino?"],
+sweep:["{p} owns {c}! Congratulations, and has anyone suggested going outside?","That's the end of {c}, and {p} ran the whole thing. The rest of you were wonderful scenery.","{c} is finished, and so are {p}'s chances of being invited back."],
+fact:["Remember, {p} {f}. I've seen no evidence of this, or of much else.","I'm told {p} {f}. Nobody asked, but it was on the card.","Fun fact! {p} {f}. We were using the word fun quite loosely.","A reminder that {p} {f}. And somehow, here we are.","My notes say {p} {f}. My notes also say to change the subject quickly."],
+filler:["Correct! {p} is {v} richer, and exactly as famous as before.","{p} gets it! And didn't even need to hum it badly first.","That's right, {p}! {o} was just about to say that. Weren't you, {o}? No.","{v} to {p}. Try to look surprised. The rest of us are.","Correct, {p}! Put that one on your resume. Right at the bottom.","{p} is right! I had money on the other outcome.","Yes, {p}! {o}, that sound you hear is opportunity, leaving."],
+round2:["It's round two! The money doubles. {p}, sadly, your score does not.","Welcome to round two! Everything's worth twice as much, except my jokes. {p}, now would be a wonderful time to start.","Round two! A fresh board, bigger money, and the same old {p}. Let's fix at least one of those."],
+win:["{p} wins with {s}! {o}, thank you for playing. Somebody had to make it look difficult.","Your champion is {p}, with {s}! Please be gracious. I'm kidding. I've met you.","{p} takes it with {s}! {o}, second place is just first place with better manners.","It's {p}, with {s}! Your prize is the right to choose the music on the way home."],
+wintie:["It's a tie at the top with {s}! Hours of trivia, and we've settled absolutely nothing.","A tie, with {s} each! Everyone's a winner. I hate that."]},
 kind:{
-start:["Welcome to the show! I'm Buddy Vinyl, and I'm thrilled to have {all} with us tonight. Let's play!","Hello, music lovers! I'm Buddy Vinyl. Please welcome tonight's wonderful players, {all}!"],
+start:["Welcome to the show! I'm {h}, and I'm thrilled to have {all} with us tonight. Let's play!","Hello, music lovers! I'm {h}. Please welcome tonight's wonderful players, {all}!"],
 first:["{p} is on the board! What a way to get us started.","First points of the night go to {p}! Well done."],
 streak:["That's {n} in a row for {p}! What a run!","{n} straight for {p}! You are on a roll!","{n} in a row! {p}, take a bow!"],
 none:["That was a tricky one! On to the next.","No luck there, but what a song.","A tough one! Shake it off, everybody.","We stumped the room! You'll get the next one."],
@@ -144,27 +145,41 @@ filler:["Correct! {v} to {p}.","{p} gets it! Nicely done.","That's right, {p}! G
 round2:["Welcome to round two! The money doubles, and {p} can absolutely get back in this.","It's round two! Bigger money, brand new songs. Good luck, {p}!"],
 win:["Congratulations, {p}! You're our champion with {s}! And a big hand for {o}.","{p} wins it with {s}! What a wonderful game, everyone."],
 wintie:["We have a tie at the top with {s}! Congratulations to you all."]}};
-let H={mode:'sassy',mute:false,voice:'',...load('slj-host',{})},talk=0,spoken=[],before=null;
+/* v: voices to look for, best first. s: speed and pitch for headlines, questions and jokes. hi: said when switched on. */
+const US_M='Andrew|Brian|Guy|Christopher|Mark|Evan|Nathan|Tom',US_F='Aria|Jenny|Ava|Emma|Michelle|Zira|Samantha|Allison';
+const HOSTS=[
+{id:'buddy',name:'Buddy Vinyl',about:'classic showman',v:[US_M,'en.US'],s:{shout:[1.06,1.18],read:[.98,1.02],joke:[1.04,1.08]},hi:["Buddy Vinyl is back! Did you miss me? Don't answer that."]},
+{id:'gigi',name:'Gigi Glitterball',about:'disco diva',v:[US_F,'Google US English','en.US'],s:{shout:[1.12,1.35],read:[1.03,1.15],joke:[1.08,1.25]},hi:["Gigi Glitterball, darlings! I brought the sparkle. You were supposed to bring the answers."]},
+{id:'nigel',name:'Nigel Featherstone-Smythe',about:'unimpressed Brit',v:['Ryan|Thomas|UK English Male|George|Daniel|Arthur','en.GB'],s:{shout:[.98,.98],read:[.94,.94],joke:[.93,.92]},hi:["Nigel Featherstone-Smythe here. I was told there would be educated people."]},
+{id:'matilda',name:'Matilda Reverb',about:'cheeky Aussie',v:['Natasha|Karen|Catherine','en.AU','UK English Female|Sonia|Libby|Hazel|Kate'],s:{shout:[1.1,1.15],read:[1.02,1.06],joke:[1.08,1.12]},hi:["G'day, Matilda Reverb here! I flew a very long way for this, and I'm already questioning it."]},
+{id:'earl',name:'Earl Slowhand Tucker',about:'laid-back country DJ',v:['Eric|Roger|Steffan|David|Fred|Aaron',US_M,'en.US'],s:{shout:[.88,.75],read:[.86,.72],joke:[.82,.7]},hi:["Howdy. Earl Tucker here. I'm in no hurry, and from the scores, neither are you."]},
+{id:'unit',name:'Hostbot 45',about:'deadpan robot',v:['Fred|Zarvox|Zira|David|Sonia','en'],s:{shout:[.95,.35],read:[.92,.35],joke:[.9,.3]},hi:["Hostbot 45 online. Humor setting: maximum. Expectations for players: minimum."]}];
+let H={mode:'sassy',mute:false,host:'buddy',voices:{},...load('slj-host',{})},talk=0,spoken=[],before=null,live=0;
+if(H.voice){H.voices={buddy:H.voice,...H.voices};delete H.voice}
+const host=()=>HOSTS[live];live=Math.max(0,HOSTS.findIndex(h=>h.id===H.host));
 const synth=window.speechSynthesis;
 const hush=()=>{talk++;try{synth?.cancel()}catch{}};
 const voices=()=>(synth?.getVoices()||[]).filter(v=>/^en/i.test(v.lang));
-/* Best guess at a warm announcer voice; the player can pick another. */
-const FAV=[/(Andrew|Brian).*Natural/i,/(Guy|Christopher|Eric|Roger|Steffan).*Natural/i,/en.US.*Natural|Natural.*United States/i,/Google US English/i,/Microsoft (Mark|David)/i,/\b(Evan|Nathan|Tom|Aaron)\b/i,/./];
-const voice=()=>{const a=voices();return a.find(v=>v.name===H.voice)||FAV.map(r=>a.find(v=>r.test(v.name)&&/US/i.test(v.lang))).find(Boolean)||a[0]};
-/* A showman's delivery: headlines punchy and higher, questions steadier, final words of a line a touch slower. */
-const STYLE={shout:[1.06,1.18],read:[.98,1.02],joke:[1.04,1.08]};
+/* Best match for this host. Natural-sounding voices win, and hosts avoid sharing one where the browser has enough. */
+function cast(){const a=voices(),used=new Set(),o={};
+ for(const h of HOSTS){let f=a.find(v=>v.name===H.voices[h.id]);
+  for(const p of h.v){if(f)break;const isLang=/^en(\.|$)/.test(p),x=new RegExp(isLang?'^'+p:`\\b(${p})\\b`,'i'),m=a.filter(v=>x.test(isLang?v.lang:v.name)&&!used.has(v.name)).sort((p,q)=>/natural/i.test(q.name)-/natural/i.test(p.name));f=m[0]}
+  f??=a.find(v=>!used.has(v.name))||a.find(v=>/US/i.test(v.lang))||a[0];if(f){used.add(f.name);o[h.id]=f}}return o}
+const voice=()=>cast()[host().id];
 const spell=t=>t.replace(/#(\d)/g,'number $1').replace(/&/g,'and').replace(/-\$/g,'minus $').replace(/\bvs\b/g,'versus');
 function say(parts){hush();if(H.mute||!synth)return;const my=talk;spoken=[];
- setTimeout(()=>{if(my!==talk)return;const v=voice();for(const [t,k] of parts){const ss=spell(t).match(/.*?[.!?]+["')]*(?=\s+[A-Z"]|\s*$)|.+$/g)||[t];ss.forEach((s,i)=>{if(!s.trim())return;const u=new SpeechSynthesisUtterance(s.trim()),[r,p]=STYLE[k];if(v){u.voice=v;u.lang=v.lang}u.rate=r-(k==='joke'&&i===ss.length-1?.06:0);u.pitch=p+(/!$/.test(s.trim())?.07:0);spoken.push(u);synth.speak(u)})}},70)}
-const caption=t=>{for(const e of document.querySelectorAll('.host'))e.textContent=t?'Buddy: '+t:''};
+ setTimeout(()=>{if(my!==talk)return;const v=voice();for(const [t,k] of parts){const ss=spell(t).match(/.*?[.!?]+["')]*(?=\s+[A-Z"]|\s*$)|.+$/g)||[t];ss.forEach((s,i)=>{if(!s.trim())return;const u=new SpeechSynthesisUtterance(s.trim()),[r,p]=host().s[k];if(v){u.voice=v;u.lang=v.lang}u.rate=r-(k==='joke'&&i===ss.length-1?.06:0);u.pitch=p+(/!$/.test(s.trim())&&host().id!=='unit'?.07:0);spoken.push(u);synth.speak(u)})}},70)}
+const caption=t=>{for(const e of document.querySelectorAll('.host'))e.textContent=t?host().name.split(' ')[0]+': '+t:''};
 const spokenName=i=>G.say?.[i]||G.names[i];
 const join=a=>a.length<3?a.join(' and '):a.slice(0,-1).join(', ')+' and '+a.at(-1);
 /* Pick an unused line for this moment, fill it in, show it and say it. */
 function quip(kind,x={}){if(H.mode==='off'){caption('');return false}
  const set=LINES[H.mode][kind];G.said??={};const key=H.mode+kind;let u=G.said[key]||[];if(u.length>=set.length)u=[];
  const free=set.map((_,i)=>i).filter(i=>!u.includes(i)),i=free[Math.floor(Math.random()*free.length)];G.said[key]=[...u,i];G.quiet=0;persist();
- const fill=nm=>set[i].replace(/\{(\w+)\}/g,(m,k)=>k==='p'?nm(x.p):k==='o'?nm(x.o):k==='all'?join(G.names.map((_,j)=>nm(j))):x[k]??'');
+ const fill=nm=>set[i].replace(/\{(\w+)\}/g,(m,k)=>k==='p'?nm(x.p):k==='o'?nm(x.o):k==='h'?host().name:k==='all'?join(G.names.map((_,j)=>nm(j))):x[k]??'');
  caption(fill(j=>G.names[j]));say([[fill(spokenName),'joke']]);return true}
+/* Switch hosts. In rotate mode a new one steps up for each question. */
+function setHost(i,greet){live=(i+HOSTS.length)%HOSTS.length;$('hostbtn').textContent='Host: '+host().name.split(' ')[0];if(greet){const l=host().hi[0];if(!$('board').hidden)caption(l);say([[l,'joke']])}}
 const rank=s=>s.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]);
 /* Called on returning to the board: choose the most interesting thing that just happened. */
 function react(){const b=before;before=null;caption('');if(!b||!G)return;
@@ -225,8 +240,11 @@ const labels=()=>KEYS.forEach((_,i)=>{$('fn'+i).textContent=$('n'+i).value.trim(
 const hostSave=()=>save('slj-host',H);
 function voiceList(){const a=voices(),v=voice();$('hvoice').innerHTML=a.length?a.map(x=>`<option value="${esc(x.name)}" ${x===v?'selected':''}>${esc(x.name.replace(/^Microsoft /,'').replace(/ - English/,''))}</option>`).join(''):'<option>No voices in this browser</option>';$('hvoice').disabled=$('htest').disabled=!a.length}
 if(synth)synth.onvoiceschanged=voiceList;voiceList();$('hmode').value=H.mode;
-$('hmode').onchange=()=>{H.mode=$('hmode').value;hostSave()};$('hvoice').onchange=()=>{H.voice=$('hvoice').value;hostSave();$('htest').click()};
-$('htest').onclick=()=>{const m=H.mute;H.mute=false;say([["Hello, music lovers! I'm Buddy Vinyl, and it's time to play!",'shout'],["I'll read the questions. You bring the singing voices. Actually, please don't.",'joke']]);H.mute=m};
+$('hmode').onchange=()=>{H.mode=$('hmode').value;hostSave()};$('hvoice').onchange=()=>{H.voices[host().id]=$('hvoice').value;hostSave();$('htest').click()};
+$('hhost').innerHTML=HOSTS.map(h=>`<option value="${h.id}">${h.name}, ${h.about}</option>`).join('')+'<option value="rotate">Rotate: a new host for every question</option>';$('hhost').value=H.host;
+$('hhost').onchange=()=>{H.host=$('hhost').value;hostSave();setHost(H.host==='rotate'?0:HOSTS.findIndex(h=>h.id===H.host));voiceList();$('htest').click()};
+$('hostbtn').onclick=()=>{setHost(live+1,!cur);if(cur&&!shown&&!$('ddbox').innerHTML)read();if(H.host!=='rotate'){H.host=host().id;$('hhost').value=H.host}hostSave();voiceList()};setHost(live);
+$('htest').onclick=()=>{const m=H.mute;H.mute=false;say([[host().hi[0],'joke']]);H.mute=m};
 $('mute').onclick=()=>{H.mute=!H.mute;hostSave();if(H.mute)hush();$('mute').textContent=H.mute?'Turn host on':'Mute host'};
 load('slj-names',[]).forEach((n,i)=>{if($('n'+i))$('n'+i).value=n});labels();
 const persist=()=>save('slj-game',G);
@@ -242,7 +260,7 @@ function board(){hush();stop();if(before&&cur){before.winner=typeof award==='num
  const R=ROUNDS[G.round];$('board').innerHTML=R.map(c=>`<div class="cat">${esc(c.name)}</div>`).join('')+[0,1,2,3,4].map(q=>R.map((c,ci)=>{const id=`${G.round}-${ci}-${q}`,v=c.clues[q].value;return `<button class="val" data-id="${id}" ${G.used.includes(id)?'disabled':''} aria-label="${esc(c.name)} for $${v}">$${v}</button>`}).join('')).join('');players();if(fresh)second();else react();persist()}
 const second=()=>quip('round2',{p:rank(G.scores).at(-1)[1]});
 $('board').onclick=e=>{const b=e.target.closest('.val');if(b&&!b.disabled)open(b.dataset.id)};
-function open(id){cur=all.find(q=>q.id===id);shown=false;award=null;wager=0;$('clue').className='';G.used.push(id);before={id,scores:[...G.scores],value:cur.value,cat:cur.cat};persist();show('clue');
+function open(id){if(H.host==='rotate'&&G.used.length)setHost(live+1);cur=all.find(q=>q.id===id);shown=false;award=null;wager=0;$('clue').className='';G.used.push(id);before={id,scores:[...G.scores],value:cur.value,cat:cur.cat};persist();show('clue');
  $('ctop').textContent=`${cur.cat} for $${cur.value}`;$('reveal').hidden=true;$('award').hidden=true;$('msg').textContent='';$('ddbox').innerHTML='';
  if(G.dd.includes(id)){const mx=i=>Math.max(G.scores[i],G.round?2000:1000);$('ctext').textContent='Daily Double!';quip('daily');$('acts').innerHTML='';
   $('ddbox').innerHTML=`<label for="wagerer">Player</label><select id="wagerer">${G.names.map((n,i)=>`<option value="${i}" ${i===G.turn?'selected':''}>${esc(n)}</option>`).join('')}</select><label for="wager" id="wl"></label><input id="wager" type="number" min="5" value="${cur.value}"><button class="gold" id="bet">Show clue</button>`;
